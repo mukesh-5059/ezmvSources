@@ -48,6 +48,24 @@
         "genres": ["anime", "animation"],
         "original_languages": ["ja"]
       }
+    },
+    {
+      "id": "absolute_cinema",
+      "name": "Absolute Cinema (HTTP)",
+      "manifest_url": "https://cinema.debrid.in/mode=http|extraanime=1|httpsources=4khdhub,hdhub4u,moviebox,vidly,bingr,vixsrc,be-vidsrc,be-rgshows,animeheaven,archiveorg,archiveorgdub/manifest.json",
+      "enabled": true,
+      "batch": 3,
+      "priority": 2,
+      "match": {}
+    },
+    {
+      "id": "desiflix",
+      "name": "DesiFlix (Addon)",
+      "manifest_url": "https://manifest.desitvhub.eu.org/manifest.json",
+      "enabled": true,
+      "batch": 4,
+      "priority": 3,
+      "match": {}
     }
   ],
   "js_extractors": [

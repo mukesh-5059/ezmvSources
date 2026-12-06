@@ -1,0 +1,292 @@
+[
+  {
+    "id": "vidfast",
+    "provider": "VidFast",
+    "tier": "core",
+    "bias": "global",
+    "description": "Multi-server TMDB/IMDb player; refuses sandboxed iframes — load direct.",
+    "movieTemplate": "https://vidfast.pro/movie/{id}?autoPlay=true",
+    "tvTemplate": "https://vidfast.pro/tv/{id}/{s}/{e}?autoPlay=true",
+    "sandboxCompatible": false
+  },
+  {
+    "id": "vidlink",
+    "provider": "VidLink",
+    "tier": "core",
+    "bias": "global",
+    "description": "Multi-server TMDB player; refuses sandboxed iframes — load direct.",
+    "movieTemplate": "https://vidlink.pro/movie/{id}",
+    "tvTemplate": "https://vidlink.pro/tv/{id}/{s}/{e}",
+    "sandboxCompatible": false
+  },
+  {
+    "id": "viduki-1",
+    "provider": "Viduki (Multi-Server)",
+    "tier": "core",
+    "bias": "global",
+    "description": "TMDB/IMDb multi-server Vidstack player with Anime4K upscaling; load direct.",
+    "movieTemplate": "https://www.viduki.net/1/movie/{id}",
+    "tvTemplate": "https://www.viduki.net/1/tv/{id}/{s}/{e}",
+    "sandboxCompatible": false
+  },
+  {
+    "id": "viduki-2",
+    "provider": "Viduki (Multi-Lang)",
+    "tier": "core",
+    "bias": "global",
+    "description": "Viduki multi-language audio/subtitle backend; load direct.",
+    "movieTemplate": "https://www.viduki.net/2/movie/{id}",
+    "tvTemplate": "https://www.viduki.net/2/tv/{id}/{s}/{e}",
+    "sandboxCompatible": false
+  },
+  {
+    "id": "viduki-3",
+    "provider": "Viduki (Multi-Embed)",
+    "tier": "core",
+    "bias": "global",
+    "description": "Viduki multi-embed fallback backend; load direct.",
+    "movieTemplate": "https://www.viduki.net/3/movie/{id}",
+    "tvTemplate": "https://www.viduki.net/3/tv/{id}/{s}/{e}",
+    "sandboxCompatible": false
+  },
+  {
+    "id": "vidnest",
+    "provider": "VidNest",
+    "tier": "core",
+    "bias": "global",
+    "description": "TMDB movie/TV/anime embed player.",
+    "movieTemplate": "https://vidnest.fun/movie/{id}",
+    "tvTemplate": "https://vidnest.fun/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidup",
+    "provider": "VidUp",
+    "tier": "core",
+    "bias": "global",
+    "description": "Multi-server TMDB HLS embed player.",
+    "movieTemplate": "https://vidup.to/movie/{id}",
+    "tvTemplate": "https://vidup.to/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidcore",
+    "provider": "VidCore",
+    "tier": "core",
+    "bias": "global",
+    "description": "Multi-server TMDB HLS embed player.",
+    "movieTemplate": "https://vidcore.io/movie/{id}",
+    "tvTemplate": "https://vidcore.io/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "autoembed-pro",
+    "provider": "AutoEmbed.pro",
+    "tier": "core",
+    "bias": "global",
+    "description": "AutoEmbed TMDB multi-server player.",
+    "movieTemplate": "https://autoembed.pro/movie/{id}",
+    "tvTemplate": "https://autoembed.pro/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidsync-pro",
+    "provider": "VidSync",
+    "tier": "core",
+    "bias": "global",
+    "description": "TMDB embed player with multi-source fallback.",
+    "movieTemplate": "https://vidsync.pro/embed/movie/{id}",
+    "tvTemplate": "https://vidsync.pro/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "primesrc",
+    "provider": "PrimeSrc",
+    "tier": "core",
+    "bias": "global",
+    "description": "TMDB movie & TV aggregator embed.",
+    "movieTemplate": "https://primesrc.me/embed/movie?tmdb={id}",
+    "tvTemplate": "https://primesrc.me/embed/tv?tmdb={id}&season={s}&episode={e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "hexa",
+    "provider": "Hexa",
+    "tier": "core",
+    "bias": "global",
+    "description": "TMDB movie & TV embed player.",
+    "movieTemplate": "https://hexa.su/movie/{id}",
+    "tvTemplate": "https://hexa.su/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "flixer",
+    "provider": "Flixer",
+    "tier": "core",
+    "bias": "global",
+    "description": "TMDB movie & TV embed player.",
+    "movieTemplate": "https://flixer.su/movie/{id}",
+    "tvTemplate": "https://flixer.su/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidrock",
+    "provider": "VidRock",
+    "tier": "core",
+    "bias": "global",
+    "description": "TMDB/IMDb embed player with subtitle language support.",
+    "movieTemplate": "https://vidrock.ru/movie/{id}",
+    "tvTemplate": "https://vidrock.ru/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "hydrahd",
+    "provider": "HydraHD",
+    "tier": "core",
+    "bias": "global",
+    "description": "TMDB movie & TV embed player.",
+    "movieTemplate": "https://hydrahd.ru/embed/movie/{id}",
+    "tvTemplate": "https://hydrahd.ru/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "superembed",
+    "provider": "SuperEmbed",
+    "tier": "core",
+    "bias": "global",
+    "description": "Multi-source TMDB/IMDb embed aggregator.",
+    "movieTemplate": "https://superembed.stream/?video_id={id}&tmdb=1",
+    "tvTemplate": "https://superembed.stream/?video_id={id}&tmdb=1&s={s}&e={e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "2embed-cc",
+    "provider": "2embed.cc",
+    "tier": "core",
+    "bias": "global",
+    "description": "Cloudflare-gated server-side; load as direct iframe.",
+    "movieTemplate": "https://www.2embed.cc/embed/{id}",
+    "tvTemplate": "https://www.2embed.cc/embedtv/{id}&s={s}&e={e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidsrc-pm",
+    "provider": "vidsrc.pm",
+    "tier": "core",
+    "bias": "global",
+    "description": "VidSrc mirror with multi-language subtitle tracks.",
+    "movieTemplate": "https://vidsrc.pm/embed/movie/{id}",
+    "tvTemplate": "https://vidsrc.pm/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidsrc-to",
+    "provider": "vidsrc.to",
+    "tier": "core",
+    "bias": "global",
+    "description": "VidSrc.to direct iframe embed.",
+    "movieTemplate": "https://vidsrc.to/embed/movie/{id}",
+    "tvTemplate": "https://vidsrc.to/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidsrcme-ru",
+    "provider": "VidSrcMe.ru",
+    "tier": "core",
+    "bias": "global",
+    "description": "VidSrcMe mirror for movies and TV.",
+    "movieTemplate": "https://vidsrcme.ru/embed/movie/{id}",
+    "tvTemplate": "https://vidsrcme.ru/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidsrc-su",
+    "provider": "VidSrc.su",
+    "tier": "core",
+    "bias": "global",
+    "description": "VidSrc.su mirror for movies and TV.",
+    "movieTemplate": "https://vidsrc.su/embed/movie/{id}",
+    "tvTemplate": "https://vidsrc.su/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidsrc-mov",
+    "provider": "VidSrc.mov",
+    "tier": "core",
+    "bias": "global",
+    "description": "VidSrc.mov wrapper embed.",
+    "movieTemplate": "https://vidsrc.mov/embed/movie/{id}",
+    "tvTemplate": "https://vidsrc.mov/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "vidsrc-fyi",
+    "provider": "VidSrc.fyi",
+    "tier": "core",
+    "bias": "global",
+    "description": "VidSrc.fyi wrapper embed.",
+    "movieTemplate": "https://vidsrc.fyi/embed/movie/{id}",
+    "tvTemplate": "https://vidsrc.fyi/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "nontongo",
+    "provider": "nontongo.win",
+    "tier": "extras",
+    "bias": "asian-friendly",
+    "description": "Strong K-drama / C-drama / J-drama & Asian catalog coverage.",
+    "movieTemplate": "https://www.nontongo.win/embed/movie/{id}",
+    "tvTemplate": "https://www.nontongo.win/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "autoembed-co",
+    "provider": "autoembed.co",
+    "tier": "extras",
+    "bias": "asian-friendly",
+    "description": "Multi-language subs across drama and anime catalogs.",
+    "movieTemplate": "https://autoembed.co/movie/tmdb/{id}",
+    "tvTemplate": "https://autoembed.co/tv/tmdb/{id}-{s}-{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "smashystream",
+    "provider": "SmashyStream",
+    "tier": "extras",
+    "bias": "asian-friendly",
+    "description": "Multi-server aggregator; surfaces Asian drama & anime uploads.",
+    "movieTemplate": "https://player.smashystream.com/playere.php?tmdb={id}",
+    "tvTemplate": "https://player.smashystream.com/playere.php?tmdb={id}&season={s}&episode={e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "onetouchtv",
+    "provider": "OneTouchTV",
+    "tier": "extras",
+    "bias": "asian-friendly",
+    "description": "Asian drama & anime embed player.",
+    "movieTemplate": "https://onetouchtv.xyz/embed/movie/{id}",
+    "tvTemplate": "https://onetouchtv.xyz/embed/tv/{id}/{s}/{e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "2embed-vesy",
+    "provider": "2Embed·Vesy",
+    "tier": "extras",
+    "bias": "global",
+    "description": "2Embed streamsrcs backend.",
+    "movieTemplate": "https://streamsrcs.2embed.cc/vesy?tmdb={id}",
+    "tvTemplate": "https://streamsrcs.2embed.cc/vesy-tv?tmdb={id}&s={s}&e={e}",
+    "sandboxCompatible": true
+  },
+  {
+    "id": "2embed-vcr",
+    "provider": "2Embed·VCR",
+    "tier": "extras",
+    "bias": "global",
+    "description": "2Embed streamsrcs VCR backend.",
+    "movieTemplate": "https://streamsrcs.2embed.cc/vcr?tmdb={id}",
+    "tvTemplate": "https://streamsrcs.2embed.cc/vcr-tv?tmdb={id}&s={s}&e={e}",
+    "sandboxCompatible": true
+  }
+]

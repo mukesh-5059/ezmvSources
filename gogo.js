@@ -155,11 +155,18 @@ async function getVideoSources(episodeUrl) {
   }
 
   var subtitles = ((sourcesRes && sourcesRes.tracks) || [])
-    .filter(function (t) { return t.url; })
+    .filter(function (t) {
+      return t && t.url && (!t.kind || t.kind === 'captions' || t.kind === 'subtitles');
+    })
     .map(function (t) {
+      var label = t.label || t.lang || 'Subtitle';
+      var format = /\.srt(\?|$)/i.test(t.url) ? 'srt' : /\.ass(\?|$)/i.test(t.url) ? 'ass' : 'vtt';
       return {
-        title: t.label || t.lang || 'Subtitle',
-        url: t.url
+        url: t.url,
+        lang: t.lang || label,
+        label: label,
+        format: format,
+        'default': !!t['default']
       };
     });
 

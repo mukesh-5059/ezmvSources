@@ -79,13 +79,22 @@ The **only** function invoked by the EzMV Dart orchestrator is `scrape(media)`:
       "size": "1.4 GB",
       "subtitles": [
         {
-          "title": "English",
-          "url": "https://example.com/sub_en.vtt"
+          "url": "https://example.com/sub_en.vtt",
+          "lang": "en",
+          "label": "English",
+          "format": "vtt",
+          "default": true
         }
       ]
     }
   ]
   ```
+- **Subtitle Track Contract (`subtitles[]`)**:
+  - `url` (required): HTTP(S) URL to the subtitle file
+  - `lang` (required): Language code or name (e.g. `"en"`, `"English"`)
+  - `label` (required): Display label for the player track selector
+  - `format` (optional): `"vtt"` | `"srt"` | `"ass"` (defaults to `"vtt"`)
+  - `default` (optional): Boolean indicating the default subtitle track
 
 #### Internal Helper Pipeline
 Inside each scraper, modular helper functions (`search()`, `getDetail()`, `getVideoSources()`) are purely internal steps to resolve the final video links. They are stripped of all metadata/poster loops and only parse URLs needed to extract playback streams.
