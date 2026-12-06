@@ -11,15 +11,26 @@
 var SOURCE_ID = (typeof __SOURCE_ID !== 'undefined' && __SOURCE_ID)
   ? String(__SOURCE_ID) : 'fourkhdhub';
 
-var DOMAINS_URL = 'https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/domains.json';
+var DOMAINS_URL = 'https://backend-revised.mkdummy2025.workers.dev/api/v1/config/domains/sources';
+var FALLBACK_DOMAINS_URL = 'https://raw.githubusercontent.com/phisher98/TVVVV/refs/heads/main/domains.json';
 var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
   + '(KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+
+function _fetchDomainMap(url) {
+  return fetch(url, { headers: { 'User-Agent': UA } }).then(function (r) {
+    if (!r || r.ok === false || (r.status && r.status >= 400)) throw new Error('HTTP');
+    var j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+    if (!j || typeof j !== 'object' || !j['4khdhub']) throw new Error('Missing');
+    return j;
+  });
+}
 
 var _dom = null;
 function _domains() {
   if (_dom) return Promise.resolve(_dom);
-  return fetch(DOMAINS_URL, { headers: { 'User-Agent': UA } }).then(function (r) {
-    var j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+  return _fetchDomainMap(DOMAINS_URL).catch(function () {
+    return _fetchDomainMap(FALLBACK_DOMAINS_URL);
+  }).then(function (j) {
     _dom = {
       main: (j['4khdhub'] || 'https://4khdhub.one').replace(/\/$/, ''),
       hub: (j['hubcloud'] || 'https://hubcloud.mov').replace(/\/$/, '')
