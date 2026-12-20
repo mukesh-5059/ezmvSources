@@ -3,8 +3,21 @@
 var SOURCE_ID = (typeof __SOURCE_ID !== 'undefined' && __SOURCE_ID)
   ? String(__SOURCE_ID) : 'moviezwap';
 
+var DOMAINS_URL = 'https://backend-revised.mkdummy2025.workers.dev/api/v1/config/domains/sources';
 var BASE_URL = 'https://www.moviezwap.boo';
 var USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+var _domPromise = null;
+
+function _ensureDomain() {
+  if (_domPromise) return _domPromise;
+  _domPromise = fetch(DOMAINS_URL, { headers: { 'User-Agent': USER_AGENT } }).then(function (r) {
+    if (!r || r.status >= 400) return BASE_URL;
+    var j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+    if (j && j.moviezwap) BASE_URL = String(j.moviezwap).replace(/\/+$/, '');
+    return BASE_URL;
+  }).catch(function () { return BASE_URL; });
+  return _domPromise;
+}
 
 function getInfo() {
   return {
@@ -19,6 +32,7 @@ function getInfo() {
 }
 
 async function search(query, page) {
+  await _ensureDomain();
   var q = String(query || '').trim();
   if (!q) return [];
   var url = BASE_URL + '/search.php?q=' + encodeURIComponent(q);
@@ -39,6 +53,7 @@ async function search(query, page) {
 }
 
 async function getDetail(idOrUrl) {
+  await _ensureDomain();
   var url = absUrl(idOrUrl, BASE_URL);
   var res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, 'Referer': BASE_URL + '/' } });
   var html = (res && res.body) || '';
@@ -68,6 +83,7 @@ async function getDetail(idOrUrl) {
 }
 
 async function getVideoSources(episodeIdOrUrl) {
+  await _ensureDomain();
   var url = absUrl(episodeIdOrUrl, BASE_URL);
   var res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, 'Referer': BASE_URL + '/' } });
   var html = (res && res.body) || '';

@@ -26,10 +26,24 @@
 var SOURCE_ID = (typeof __SOURCE_ID !== 'undefined' && __SOURCE_ID)
   ? String(__SOURCE_ID) : 'anikoto';
 
+var DOMAINS_URL = 'https://backend-revised.mkdummy2025.workers.dev/api/v1/config/domains/sources';
 var SITE = 'https://anikototv.to';
 var API = 'https://anikotoapi.site';
 var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
   + '(KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+var _domPromise = null;
+
+function _ensureDomain() {
+  if (_domPromise) return _domPromise;
+  _domPromise = fetch(DOMAINS_URL, { headers: { 'User-Agent': UA } }).then(function (r) {
+    if (!r || r.status >= 400) return SITE;
+    var j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+    if (j && j.anikoto) SITE = String(j.anikoto).replace(/\/+$/, '');
+    if (j && j.anikoto_api) API = String(j.anikoto_api).replace(/\/+$/, '');
+    return SITE;
+  }).catch(function () { return SITE; });
+  return _domPromise;
+}
 // Embed hosts that hand back a plain m3u8 (via getSources or getSourcesNew).
 var PLAYER_RE = /^https?:\/\/(?:[a-z0-9-]+\.)?(?:vidtube\.[a-z]+|megaplay\.[a-z]+|vidwish\.[a-z]+)/i;
 // Extra servers the episode's own list doesn't offer, keyed <mal>/<ep>/<ts>.
@@ -116,8 +130,10 @@ function _slugFromWatch(href) {
 function search(query, page, opts) {
   var q = String(query || '').trim();
   if (q.length < 1) return Promise.resolve([]);
-  var url = SITE + '/filter?keyword=' + encodeURIComponent(q) + '&page=' + (page || 1);
-  return _get(url, SITE + '/').then(function (html) {
+  return _ensureDomain().then(function () {
+    var url = SITE + '/filter?keyword=' + encodeURIComponent(q) + '&page=' + (page || 1);
+    return _get(url, SITE + '/');
+  }).then(function (html) {
     var out = [], seen = {};
     var chunks = html.split('<div class="item');
     for (var i = 1; i < chunks.length; i++) {
@@ -145,7 +161,9 @@ function _epUrl(cat, serverIds, sub, dub, num, token) {
 function getDetail(url, opts) {
   var slug = String(url);
   var cat = _mode(opts);
-  return _get(SITE + '/watch/' + encodeURIComponent(slug), SITE + '/').then(function (html) {
+  return _ensureDomain().then(function () {
+    return _get(SITE + '/watch/' + encodeURIComponent(slug), SITE + '/');
+  }).then(function (html) {
     var animeId = (html.match(/data-id="(\d+)"/) || [])[1];
     var title = htmlText((html.match(/<h1[^>]*class="[^"]*d-title[^"]*"[^>]*>([^<]+)<\/h1>/) || [])[1] || '').trim() || slug;
     var base = { id: slug, title: title, url: slug, episodes: [] };
@@ -216,7 +234,9 @@ function getVideoSources(episodeUrl) {
     ? (parts[4] + '/' + parts[5] + '/' + parts[6]) : null;
   if (!serverIds) return Promise.reject(new Error('AniKoto: no server ids'));
 
-  return _ajax('/ajax/server/list?servers=' + encodeURIComponent(serverIds)).then(function (j) {
+  return _ensureDomain().then(function () {
+    return _ajax('/ajax/server/list?servers=' + encodeURIComponent(serverIds));
+  }).then(function (j) {
     var lhtml = (j && typeof j.result === 'string') ? j.result : '';
     var servers = _parseServers(lhtml);
     var want = [];

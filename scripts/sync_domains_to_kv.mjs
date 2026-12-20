@@ -100,23 +100,48 @@ async function runBatched(items, size, fn) {
   }
 }
 
+async function probeNumberedFallback(key, url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const m = u.hostname.match(/^((?:www\.)?(?:moviesda|new|v|m|ww))(\d+)(\..+)$/i);
+  if (!m) return null;
+  const baseNum = parseInt(m[2], 10);
+  for (let step = 1; step <= 5; step++) {
+    const candidate = `${u.protocol}//${m[1]}${baseNum + step}${m[3]}`;
+    try {
+      const res = await probeUrl(`${key}#${baseNum + step}`, candidate);
+      if (res.ok) return res.origin;
+    } catch {}
+  }
+  return null;
+}
+
 async function refreshSourceDomains(baseDomains) {
   const entries = Object.entries(baseDomains);
   const updated = { ...baseDomains };
   let changed = 0;
 
   await runBatched(entries, 6, async ([key, url]) => {
+    let okOrigin = null;
     try {
       const res = await probeUrl(key, url);
-      if (res.ok && res.origin !== url) {
-        console.log(`[domains] ${key}: updated ${url} -> ${res.origin}`);
-        updated[key] = res.origin;
-        changed++;
-      } else if (!res.ok) {
-        console.log(`[domains] ${key}: ${res.reason} on ${url}, keeping`);
-      }
+      if (res.ok) okOrigin = res.origin;
+      else console.log(`[domains] ${key}: ${res.reason} on ${url}`);
     } catch (err) {
-      console.log(`[domains] ${key}: probe failed (${err.message}), keeping ${url}`);
+      console.log(`[domains] ${key}: probe failed (${err.message}) on ${url}`);
+    }
+
+    if (!okOrigin) {
+      okOrigin = await probeNumberedFallback(key, url);
+      if (okOrigin) console.log(`[domains] ${key}: numbered fallback ${url} -> ${okOrigin}`);
+    }
+
+    if (okOrigin && okOrigin !== url) {
+      console.log(`[domains] ${key}: updated ${url} -> ${okOrigin}`);
+      updated[key] = okOrigin;
+      changed++;
+    } else if (!okOrigin) {
+      console.log(`[domains] ${key}: keeping ${url}`);
     }
   });
 

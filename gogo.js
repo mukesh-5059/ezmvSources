@@ -3,9 +3,29 @@
 var SOURCE_ID = (typeof __SOURCE_ID !== 'undefined' && __SOURCE_ID)
   ? String(__SOURCE_ID) : 'gogo';
 
+var DOMAINS_URL = 'https://backend-revised.mkdummy2025.workers.dev/api/v1/config/domains/sources';
 var SITE = 'https://animex.one';
+var GQL_URL = 'https://graphql.animex.one/graphql';
+var PP_URL = 'https://pp.animex.one/rest/api/';
 var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
   + '(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36';
+var _domPromise = null;
+
+function _ensureDomain() {
+  if (_domPromise) return _domPromise;
+  _domPromise = fetch(DOMAINS_URL, { headers: { 'User-Agent': UA } }).then(function (r) {
+    if (!r || r.status >= 400) return SITE;
+    var j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+    if (j && j.gogo) {
+      SITE = String(j.gogo).replace(/\/+$/, '');
+      var host = SITE.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+      GQL_URL = 'https://graphql.' + host + '/graphql';
+      PP_URL = 'https://pp.' + host + '/rest/api/';
+    }
+    return SITE;
+  }).catch(function () { return SITE; });
+  return _domPromise;
+}
 
 async function _req(url, options) {
   options = options || {};
@@ -51,6 +71,7 @@ function getInfo() {
 }
 
 async function search(kw, page) {
+  await _ensureDomain();
   console.log('[AniGoGo][search] Searching keyword="' + kw + '"');
   var query = `
     query FastSearch($query: String, $limit: Int) {
@@ -63,7 +84,7 @@ async function search(kw, page) {
       }
     }
   `;
-  var res = await _req('https://graphql.animex.one/graphql', {
+  var res = await _req(GQL_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     data: {
@@ -90,9 +111,10 @@ async function search(kw, page) {
 async function getDetail(url) {
   var animeId = String(url);
   console.log('[AniGoGo][getDetail] Loading details for animeId="' + animeId + '"');
+  await _ensureDomain();
   var episodes = [];
   try {
-    var epRes = await _req('https://pp.animex.one/rest/api/episodes?id=' + encodeURIComponent(animeId));
+    var epRes = await _req(PP_URL + 'episodes?id=' + encodeURIComponent(animeId));
     if (Array.isArray(epRes) && epRes.length > 0) {
       episodes = epRes.map(function (ep) {
         var epNum = ep.number;
@@ -133,9 +155,10 @@ async function getVideoSources(episodeUrl) {
   var epNum = parts[1] || '1';
   console.log('[AniGoGo][getVideoSources] Fetching sources for animeId="' + animeId + '" ep=' + epNum);
 
+  await _ensureDomain();
   var providerId = 'nero';
   try {
-    var serverRes = await _req('https://pp.animex.one/rest/api/servers?id=' + encodeURIComponent(animeId) + '&epNum=' + encodeURIComponent(epNum));
+    var serverRes = await _req(PP_URL + 'servers?id=' + encodeURIComponent(animeId) + '&epNum=' + encodeURIComponent(epNum));
     if (serverRes && serverRes.subProviders && serverRes.subProviders.length > 0) {
       var defaultProv = serverRes.subProviders.find(function (p) { return p.default; });
       providerId = defaultProv ? defaultProv.id : serverRes.subProviders[0].id;
@@ -145,7 +168,7 @@ async function getVideoSources(episodeUrl) {
   }
   console.log('[AniGoGo][getVideoSources] Selected providerId="' + providerId + '"');
 
-  var sourcesRes = await _req('https://pp.animex.one/rest/api/sources?id=' + encodeURIComponent(animeId) +
+  var sourcesRes = await _req(PP_URL + 'sources?id=' + encodeURIComponent(animeId) +
     '&epNum=' + encodeURIComponent(epNum) + '&type=sub&providerId=' + encodeURIComponent(providerId));
 
   var sources = (sourcesRes && sourcesRes.sources) || [];
@@ -171,7 +194,7 @@ async function getVideoSources(episodeUrl) {
     });
 
   var reqHeaders = (sourcesRes && sourcesRes.headers) || {
-    Referer: 'https://animex.one/'
+    Referer: SITE + '/'
   };
 
   if (!streamUrl) {

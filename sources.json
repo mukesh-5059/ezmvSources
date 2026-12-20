@@ -70,6 +70,19 @@
   ],
   "js_extractors": [
     {
+      "id": "isaimini",
+      "name": "Isaimini (Indian Movies)",
+      "script_url": "isaimini.js",
+      "interface": "ezmv",
+      "enabled": true,
+      "batch": 1,
+      "priority": 1,
+      "match": {
+        "media_types": ["movie"],
+        "original_languages": ["ta", "te", "ml", "kn", "hi"]
+      }
+    },
+    {
       "id": "hianime",
       "name": "HiAnime (Scraper)",
       "script_url": "hianime.js",

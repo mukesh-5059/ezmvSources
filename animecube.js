@@ -11,9 +11,22 @@
 var SOURCE_ID = (typeof __SOURCE_ID !== 'undefined' && __SOURCE_ID)
   ? String(__SOURCE_ID) : 'animecube';
 
+var DOMAINS_URL = 'https://backend-revised.mkdummy2025.workers.dev/api/v1/config/domains/sources';
 var SITE = 'https://animecube.live';
 var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
   + '(KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+var _domPromise = null;
+
+function _ensureDomain() {
+  if (_domPromise) return _domPromise;
+  _domPromise = fetch(DOMAINS_URL, { headers: { 'User-Agent': UA } }).then(function (r) {
+    if (!r || r.status >= 400) return SITE;
+    var j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+    if (j && j.animecube) SITE = String(j.animecube).replace(/\/+$/, '');
+    return SITE;
+  }).catch(function () { return SITE; });
+  return _domPromise;
+}
 
 function getInfo() {
   return { name: 'AnimeCube', lang: 'zh', baseUrl: SITE,
@@ -55,7 +68,9 @@ function _titleFromSlug(s) {
 var _sitemap = null;
 function _slugs() {
   if (_sitemap) return Promise.resolve(_sitemap);
-  return _get(SITE + '/sitemap.xml').then(function (xml) {
+  return _ensureDomain().then(function () {
+    return _get(SITE + '/sitemap.xml');
+  }).then(function (xml) {
     var slugs = [], seen = {}, re = /\/anime\/([a-z0-9\-]+)/g, m;
     while ((m = re.exec(xml)) !== null) { if (!seen[m[1]]) { seen[m[1]] = 1; slugs.push(m[1]); } }
     _sitemap = slugs;
@@ -82,7 +97,9 @@ function search(query, page, opts) {
 // ── Detail + episodes ────────────────────────────────────────────────────────
 function getDetail(url, opts) {
   var slug = String(url);
-  return _get(SITE + '/anime/' + encodeURIComponent(slug)).then(function (html) {
+  return _ensureDomain().then(function () {
+    return _get(SITE + '/anime/' + encodeURIComponent(slug));
+  }).then(function (html) {
     var rsc = _rsc(html);
     var seen = {}, eps = [];
     var re = new RegExp('"(' + slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-tab-(\\d+)-ep-(\\d+))"', 'g');
@@ -129,7 +146,9 @@ function getVideoSources(episodeUrl) {
   var seasonId = 'tab-' + tm[1];
 
   // The per-season `v=` token rotates; it lives in the (plaintext) versions map.
-  return _json(SITE + '/api/anime-sources-versions', SITE + '/anime/' + slug).then(function (reg) {
+  return _ensureDomain().then(function () {
+    return _json(SITE + '/api/anime-sources-versions', SITE + '/anime/' + slug);
+  }).then(function (reg) {
     var by = (reg && reg.bySeason && reg.bySeason[slug]) || {};
     var primaryId = null, token = null;
     for (var p in by) { if (by[p] && by[p][seasonId]) { primaryId = p; token = by[p][seasonId]; break; } }

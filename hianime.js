@@ -24,10 +24,26 @@
 var SOURCE_ID = (typeof __SOURCE_ID !== 'undefined' && __SOURCE_ID)
   ? String(__SOURCE_ID) : 'hianime';
 
+var DOMAINS_URL = 'https://backend-revised.mkdummy2025.workers.dev/api/v1/config/domains/sources';
 var SITE = 'https://hianime.at';
 var API = SITE + '/api/theme/';
 var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
   + '(KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+var _domPromise = null;
+
+function _ensureDomain() {
+  if (_domPromise) return _domPromise;
+  _domPromise = fetch(DOMAINS_URL, { headers: { 'User-Agent': UA } }).then(function (r) {
+    if (!r || r.status >= 400) return SITE;
+    var j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+    if (j && j.hianime) {
+      SITE = String(j.hianime).replace(/\/+$/, '');
+      API = SITE + '/api/theme/';
+    }
+    return SITE;
+  }).catch(function () { return SITE; });
+  return _domPromise;
+}
 // Embed hosts that hand back a plain m3u8 (via getSources or getSourcesNew).
 var PLAYER_RE = /^https?:\/\/(?:[a-z0-9-]+\.)?(?:vidtube\.[a-z]+|megaplay\.[a-z]+)/i;
 // Zoko is extracted differently — see _extractZoko.
@@ -110,7 +126,9 @@ function search(query, page, opts) {
   var q = String(query || '').trim();
   console.log('[HiAnime][search] Searching keyword="' + q + '"');
   if (q.length < 1 || (page && page > 1)) return Promise.resolve([]);
-  return _get(SITE + '/search?keyword=' + encodeURIComponent(q), SITE + '/')
+  return _ensureDomain().then(function () {
+    return _get(SITE + '/search?keyword=' + encodeURIComponent(q), SITE + '/');
+  })
     .then(function (html) {
       var i = html.indexOf('film_list-wrap');
       if (i < 0) {
@@ -147,10 +165,11 @@ function getDetail(url, opts) {
 }
 
 function _fetchDetail(url, opts) {
-  var slug = String(url);
-  var cat = _mode(opts);
-  var watchRef = SITE + '/watch/' + slug;
-  return _get(SITE + '/' + encodeURIComponent(slug), SITE + '/').then(function (html) {
+  return _ensureDomain().then(function () {
+    var slug = String(url);
+    var cat = _mode(opts);
+    var watchRef = SITE + '/watch/' + slug;
+    return _get(SITE + '/' + encodeURIComponent(slug), SITE + '/').then(function (html) {
     var title = _text((html.match(/<h2[^>]*class="[^"]*film-name[^"]*"[^>]*>([\s\S]*?)<\/h2>/) || [])[1]) || slug;
     var animeId = (html.match(/data-animeid="(\d+)"/) || [])[1] || _animeId(slug);
     if (!animeId) return { id: slug, title: title, url: slug, episodes: [] };
@@ -171,6 +190,7 @@ function _fetchDetail(url, opts) {
       }
       return { id: slug, title: title, url: slug, episodes: out };
     });
+  });
   });
 }
 
@@ -211,7 +231,9 @@ function getVideoSources(episodeUrl) {
     return Promise.reject(new Error('HiAnime: no episode id'));
   }
 
-  return _ajax('episode/servers?episodeId=' + encodeURIComponent(epId), SITE + '/watch/')
+  return _ensureDomain().then(function () {
+    return _ajax('episode/servers?episodeId=' + encodeURIComponent(epId), SITE + '/watch/');
+  })
     .then(function (html) {
       var servers = _parseServers(html), want = [];
       console.log('[HiAnime][getVideoSources] Total servers parsed: ' + servers.length);
