@@ -6,7 +6,7 @@
       "name": "HDHub (Addon)",
       "manifest_url": "https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjEwODBwLDcyMHAsNDgwcCIsInNvcnQiOiJkZXNjIiwiY2F0YWxvZ3MiOiIifQ/manifest.json",
       "enabled": true,
-      "batch": 3,
+      "batch": 1,
       "priority": 1,
       "match": {}
     },
@@ -114,8 +114,8 @@
       "script_url": "hdhub.js",
       "interface": "ezmv",
       "enabled": true,
-      "batch": 3,
-      "priority": 2,
+      "batch": 2,
+      "priority": 3,
       "match": {}
     },
     {
@@ -124,8 +124,8 @@
       "script_url": "4khdhub.js",
       "interface": "ezmv",
       "enabled": true,
-      "batch": 3,
-      "priority": 1,
+      "batch": 2,
+      "priority": 2,
       "match": {}
     },
     {

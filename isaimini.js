@@ -81,11 +81,18 @@ function _isMoviePage(html, alphaTokens) {
   return false;
 }
 
-function _scoreLinks(html, base, targetTokens, alphaTokens) {
+function _baseTokens(title) {
+  var basePart = String(title || '').replace(/\s*\(\d{4}\)\s*$/, '').split(/\s*(?::|\s[-–]\s)\s*/)[0].trim();
+  return _tokens(basePart);
+}
+
+function _scoreLinks(html, base, targetTokens, baseTokens, alphaTokens, year) {
   var links = _links(html, base);
   var cands = [];
   var tMap = {};
+  var bMap = {};
   for (var i = 0; i < targetTokens.length; i++) tMap[targetTokens[i]] = 1;
+  for (var bi = 0; bi < baseTokens.length; bi++) bMap[baseTokens[bi]] = 1;
   for (var j = 0; j < links.length; j++) {
     var lk = links[j];
     var cleanPath = lk.url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
@@ -97,16 +104,34 @@ function _scoreLinks(html, base, targetTokens, alphaTokens) {
     var hasAlpha = alphaTokens.length === 0;
     for (var a = 0; a < alphaTokens.length; a++) if (lMap[alphaTokens[a]]) { hasAlpha = true; break; }
     if (!hasAlpha) continue;
-    var overlap = 0;
+    var ym = lk.text.match(/\b((?:19|20)\d{2})\b/);
+    var linkYear = ym ? parseInt(ym[1], 10) : 0;
     var lKeys = Object.keys(lMap);
-    for (var k = 0; k < lKeys.length; k++) if (tMap[lKeys[k]]) overlap++;
-    if (overlap === 0) continue;
+    var nonYearCount = 0;
+    var overlap = 0;
+    var baseOverlap = 0;
+    for (var k = 0; k < lKeys.length; k++) {
+      var key = lKeys[k];
+      if (!/^(?:19|20)\d{2}$/.test(key)) nonYearCount++;
+      if (tMap[key]) overlap++;
+      if (bMap[key]) baseOverlap++;
+    }
+    if (overlap === 0 && baseOverlap === 0) continue;
+    var isStrict = _isSubset(targetTokens, lMap);
+    var isBaseStrict = baseTokens.length > 0 && _isSubset(baseTokens, lMap);
+    var yearMatch = !!(year && linkYear && linkYear === year);
+    var extra = Math.max(0, Math.min(nonYearCount - overlap, baseTokens.length ? (nonYearCount - baseOverlap) : nonYearCount));
+    var isExact = (isStrict && nonYearCount === overlap) || (isBaseStrict && nonYearCount === baseOverlap && (!year || !linkYear || yearMatch));
     cands.push({
       url: lk.url,
       title: lk.text,
-      isStrict: _isSubset(targetTokens, lMap),
+      isExact: isExact,
+      isStrict: isStrict,
+      isBaseStrict: isBaseStrict,
+      yearMatch: yearMatch,
+      linkYear: linkYear,
       overlap: overlap,
-      extra: lKeys.length - overlap
+      extra: extra
     });
   }
   return cands;
@@ -131,12 +156,12 @@ function _maxPages(html) {
   return maxP;
 }
 
-function _crawlDirectory(dirUrl, base, targetTokens, alphaTokens, pageLimit) {
+function _crawlDirectory(dirUrl, base, targetTokens, baseTokens, alphaTokens, year) {
   return _get(dirUrl, base + '/').then(function (html) {
     if (!html || /Moviesda Trends/i.test(html)) return [];
-    var all = _scoreLinks(html, base, targetTokens, alphaTokens);
-    for (var i = 0; i < all.length; i++) if (all[i].isStrict) return all;
-    var maxP = Math.min(_maxPages(html), pageLimit);
+    var all = _scoreLinks(html, base, targetTokens, baseTokens, alphaTokens, year);
+    for (var i = 0; i < all.length; i++) if (all[i].isExact) return all;
+    var maxP = _maxPages(html);
     if (maxP <= 1) return all;
     var pages = [];
     for (var p = 2; p <= maxP; p++) pages.push(p);
@@ -148,16 +173,16 @@ function _crawlDirectory(dirUrl, base, targetTokens, alphaTokens, pageLimit) {
       return Promise.all(batch.map(function (pNum) {
         return _get(dirUrl + '?page=' + pNum, dirUrl);
       })).then(function (bodies) {
-        var foundStrict = false;
+        var foundExact = false;
         for (var b = 0; b < bodies.length; b++) {
           if (!bodies[b]) continue;
-          var cands = _scoreLinks(bodies[b], base, targetTokens, alphaTokens);
+          var cands = _scoreLinks(bodies[b], base, targetTokens, baseTokens, alphaTokens, year);
           for (var c = 0; c < cands.length; c++) {
             all.push(cands[c]);
-            if (cands[c].isStrict) foundStrict = true;
+            if (cands[c].isExact) foundExact = true;
           }
         }
-        return foundStrict ? all : nextBatch();
+        return foundExact ? all : nextBatch();
       });
     }
     return nextBatch();
@@ -167,27 +192,43 @@ function _crawlDirectory(dirUrl, base, targetTokens, alphaTokens, pageLimit) {
 function _pickBest(cands) {
   if (!cands.length) return null;
   cands.sort(function (a, b) {
+    if (a.isExact !== b.isExact) return a.isExact ? -1 : 1;
+    if (a.yearMatch !== b.yearMatch) return a.yearMatch ? -1 : 1;
     if (a.isStrict !== b.isStrict) return a.isStrict ? -1 : 1;
+    if (a.isBaseStrict !== b.isBaseStrict) return a.isBaseStrict ? -1 : 1;
+    if (a.extra !== b.extra) return a.extra - b.extra;
     if (b.overlap !== a.overlap) return b.overlap - a.overlap;
-    return a.extra - b.extra;
+    return b.linkYear - a.linkYear;
   });
   return cands[0];
 }
 
 function _findMoviePage(base, title, year) {
   var targetTokens = _tokens(title);
-  var alphaTokens = targetTokens.filter(function (t) { return !/^\d+$/.test(t); });
+  var baseTokens = _baseTokens(title);
+  var checkTokens = baseTokens.length ? baseTokens : targetTokens;
+  var alphaTokens = checkTokens.filter(function (t) { return !/^\d+$/.test(t); });
   var slug = targetTokens.join('-');
-  if (!slug) return Promise.resolve(null);
+  var baseSlug = baseTokens.join('-');
+  if (!slug || !year) return Promise.resolve(null);
 
   var guesses = [];
-  if (year) {
-    guesses.push(base + '/' + slug + '-' + year + '-tamil-movie/');
-    guesses.push(base + '/' + slug + '-' + year + '-movie/');
-    guesses.push(base + '/' + slug + '-' + year + '-tamil-dubbed-movie/');
+  var seenGuess = {};
+  function addGuess(path) {
+    var u = base + path;
+    if (!seenGuess[u]) { seenGuess[u] = 1; guesses.push(u); }
   }
-  guesses.push(base + '/' + slug + '-tamil-movie/');
-  guesses.push(base + '/' + slug + '-movie/');
+  addGuess('/' + slug + '-' + year + '-tamil-movie/');
+  addGuess('/' + slug + '-' + year + '-movie/');
+  addGuess('/' + slug + '-' + year + '-tamil-dubbed-movie/');
+  if (baseSlug && baseSlug !== slug) {
+    addGuess('/' + baseSlug + '-' + year + '-tamil-movie/');
+    addGuess('/' + baseSlug + '-' + year + '-movie/');
+    addGuess('/' + baseSlug + '-' + year + '-tamil-dubbed-movie/');
+  }
+  addGuess('/' + slug + '-tamil-movie/');
+  addGuess('/' + slug + '-movie/');
+  if (baseSlug && baseSlug !== slug) addGuess('/' + baseSlug + '-tamil-movie/');
 
   return Promise.all(guesses.map(function (u) {
     return _get(u, base + '/').then(function (html) { return { url: u, html: html }; });
@@ -195,19 +236,10 @@ function _findMoviePage(base, title, year) {
     for (var i = 0; i < hits.length; i++) {
       if (_isMoviePage(hits[i].html, alphaTokens)) return hits[i];
     }
-    var dirUrl = year ? (base + '/tamil-' + year + '-movies/') : null;
-    var firstAlpha = alphaTokens.length ? alphaTokens[0].charAt(0) : '';
-    var atozUrl = /^[a-z]$/.test(firstAlpha) ? (base + '/tamil-movies/' + firstAlpha + '/') : null;
-    var p = dirUrl ? _crawlDirectory(dirUrl, base, targetTokens, alphaTokens, 12) : Promise.resolve([]);
-    return p.then(function (cands) {
+    var dirUrl = base + '/tamil-' + year + '-movies/';
+    return _crawlDirectory(dirUrl, base, targetTokens, baseTokens, alphaTokens, year).then(function (cands) {
       var best = _pickBest(cands);
-      if (best && best.isStrict) return { url: best.url, html: null };
-      if (!atozUrl) return best ? { url: best.url, html: null } : null;
-      return _crawlDirectory(atozUrl, base, targetTokens, alphaTokens, 8).then(function (azCands) {
-        var combined = cands.concat(azCands);
-        var b2 = _pickBest(combined);
-        return b2 ? { url: b2.url, html: null } : null;
-      });
+      return best ? { url: best.url, html: null } : null;
     });
   });
 }
@@ -391,7 +423,7 @@ function getVideoSources(episodeUrl, opts) {
 }
 
 function scrape(media) {
-  if (!media || !media.title) return Promise.resolve([]);
+  if (!media || !media.title || !media.year) return Promise.resolve([]);
   if (media.mediaType && media.mediaType !== 'movie') return Promise.resolve([]);
   var lang = media.originalLanguage ? String(media.originalLanguage).toLowerCase() : '';
   var countries = Array.isArray(media.originCountries) ? media.originCountries : [];
@@ -400,7 +432,7 @@ function scrape(media) {
   return _domain().then(function (base) {
     return _findMoviePage(base, media.title, media.year).then(function (hit) {
       if (!hit) return [];
-      var targetTokens = _tokens(media.title);
+      var targetTokens = _baseTokens(media.title);
       return _crawlMoviePage(hit.url, base, targetTokens, 0, hit.html).then(function (resolutions) {
         var list = resolutions.length ? resolutions : [{ title: 'HD', url: hit.url }];
         return Promise.all(list.map(function (r) {
