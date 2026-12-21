@@ -312,7 +312,7 @@ function _findPhpLink(html, base) {
   return null;
 }
 
-function _extractFromFileId(fileHref, fileId, quality) {
+function _extractFromFileId(fileHref, fileId, quality, meta) {
   return _get(fileHref, '').then(function (fileHtml) {
     if (!fileHtml) return null;
     var direct = _findPhpLink(fileHtml, fileHref);
@@ -336,14 +336,18 @@ function _extractFromFileId(fileHref, fileId, quality) {
     });
   }).then(function (finalUrl) {
     if (!finalUrl) return null;
-    return {
+    var src = {
       url: finalUrl,
       quality: quality,
       container: 'mp4',
       isDirect: true,
+      languages: ['Tamil'],
       headers: { 'User-Agent': UA },
       label: 'Isaimini ' + quality
     };
+    if (meta && meta.filename) src.filename = meta.filename;
+    if (meta && meta.size) src.size = meta.size;
+    return src;
   });
 }
 
@@ -398,20 +402,24 @@ function getVideoSources(episodeUrl, opts) {
       if (!html) return [];
       var links = _links(html, base);
       var dlPage = null;
+      var dlName = null;
       for (var i = 0; i < links.length; i++) {
         if (links[i].href.indexOf('/download/') !== -1 || links[i].text.toLowerCase().indexOf('download') !== -1) {
           dlPage = links[i].url;
+          dlName = links[i].text;
           break;
         }
       }
       if (!dlPage) return [];
+      var sizeMatch = html.match(/File Size:\s*([0-9.]+\s*[GM]B)/i);
+      var meta = { filename: dlName, size: sizeMatch ? sizeMatch[1] : null };
       return _get(dlPage, resUrl).then(function (dlHtml) {
         if (!dlHtml) return [];
         var dlLinks = _links(dlHtml, base);
         for (var j = 0; j < dlLinks.length; j++) {
           var fm = dlLinks[j].url.match(/download\/file\/(\d+)/);
           if (fm) {
-            return _extractFromFileId(dlLinks[j].url, fm[1], _qualityFromName(resName)).then(function (src) {
+            return _extractFromFileId(dlLinks[j].url, fm[1], _qualityFromName(resName), meta).then(function (src) {
               return src ? [src] : [];
             });
           }
