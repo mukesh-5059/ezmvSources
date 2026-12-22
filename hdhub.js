@@ -100,9 +100,12 @@ function _cards(html, main) {
 // Search uses HDHub4u's Typesense proxy (no key needed; UA + referer + origin).
 function search(query, page, opts) {
   return _domains().then(function (d) {
+    var imdbId = (opts && opts.imdbId) ? String(opts.imdbId).trim() : (/^tt\d{5,}$/i.test(String(query || '').trim()) ? String(query).trim() : '');
+    var qBy = imdbId ? 'imdb_id' : 'post_title,category,stars,director,imdb_id';
+    var qWeights = imdbId ? '4' : '4,2,2,2,4';
     var u = 'https://search.pingora.fyi/collections/post/documents/search'
-      + '?q=' + encodeURIComponent(query || '')
-      + '&query_by=post_title,category,stars,director,imdb_id&query_by_weights=4,2,2,2,4'
+      + '?q=' + encodeURIComponent(imdbId || query || '')
+      + '&query_by=' + qBy + '&query_by_weights=' + qWeights
       + '&sort_by=sort_by_date:desc&limit=20&highlight_fields=none&use_cache=true'
       + '&page=' + (page || 1);
     return fetch(u, { headers: { 'User-Agent': UA, 'Referer': d.main + '/', 'Origin': d.main } }).then(function (r) {
@@ -111,16 +114,20 @@ function search(query, page, opts) {
       var out = [];
       for (var i = 0; i < hits.length; i++) {
         var doc = (hits[i] && hits[i].document) || {};
+        if (imdbId && doc.imdb_id && String(doc.imdb_id).toLowerCase() !== imdbId.toLowerCase()) continue;
         var raw = doc.permalink || doc.url; if (!raw) continue;
         var path = String(raw).replace(/^https?:\/\/[^/]+/, '');
         var url = absUrl(path, d.main);
+        var rawTitle = htmlText(doc.post_title || doc.title || '');
         out.push({
           id: url,
-          title: _cleanTitle(doc.post_title || doc.title || ''),
+          title: _cleanTitle(rawTitle),
+          rawTitle: rawTitle,
+          imdbId: doc.imdb_id || '',
           url: url
         });
       }
-      if (out.length) return out;
+      if (out.length || imdbId) return out;
       return _get(d.main + '/?s=' + encodeURIComponent(query || ''), d.main + '/')
         .then(function (h) { return _cards(h, d.main); });
     }).catch(function () { return []; });
@@ -151,19 +158,18 @@ function _seriesEpisodes(html) {
   var map = {}, order = [], am, are = /<a[^>]+href="([^"]+)"/gi;
   while ((am = are.exec(html)) !== null) {
     var href = am[1]; if (!_isLink(href)) continue;
-    var ep = 1;
+    var ep = 0;
     for (var i = 0; i < heads.length; i++) { if (heads[i].idx < am.index) ep = heads[i].e; else break; }
+    if (!ep) continue;
     var key = String(ep);
     if (!map[key]) { map[key] = { e: ep, hrefs: [] }; order.push(key); }
     if (map[key].hrefs.indexOf(href) === -1) map[key].hrefs.push(href);
   }
   order.sort(function (a, b) { return map[a].e - map[b].e; });
-  var eps = order.map(function (key) {
+  return order.map(function (key) {
     var o = map[key];
     return { id: 'E' + o.e, number: o.e, title: 'Episode ' + o.e, url: _epUrl(o.hrefs) };
   });
-  if (!eps.length) return _movieEpisode(html, 'Full');
-  return eps;
 }
 
 function getDetail(url, opts) {
@@ -477,6 +483,19 @@ function getVideoSources(episodeUrl) {
   });
 }
 
+function _hdhubTitleTokens(s) {
+  return String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+}
+function _hdhubMatchesTitle(card, title) {
+  var need = _hdhubTitleTokens(title);
+  if (!need.length) return true;
+  var haveArr = _hdhubTitleTokens(card.rawTitle || card.title || '');
+  var have = {};
+  for (var i = 0; i < haveArr.length; i++) have[haveArr[i]] = 1;
+  for (var j = 0; j < need.length; j++) if (!have[need[j]]) return false;
+  return true;
+}
+
 async function scrape(media) {
   try {
     var rawTitle = (media && media.title) || '';
@@ -484,46 +503,74 @@ async function scrape(media) {
       .replace(/\s+s\d+e\d+.*$/i, '')
       .replace(/\s+season\s*\d+.*$/i, '')
       .trim() || rawTitle;
+    var imdbId = (media && media.imdbId) ? String(media.imdbId).trim() : '';
+    var hasImdb = /^tt\d{5,}$/i.test(imdbId);
     var season = (media && media.season) || 1;
     var episode = (media && media.episode) || 1;
     var mediaType = (media && media.mediaType) || 'movie';
     var year = media && media.year;
-    console.log('[HDHub4u][scrape] Starting scrape for title="' + title + '" (season=' + season + ', ep=' + episode + ', type=' + mediaType + ')');
-    if (!title) {
-      console.warn('[HDHub4u][scrape] Title is empty');
-      return [];
-    }
+    console.log('[HDHub4u][scrape] Starting scrape for title="' + title + '" imdbId="' + imdbId + '" (season=' + season + ', ep=' + episode + ', type=' + mediaType + ')');
+    if (!title && !hasImdb) return [];
 
-    var searchResults = await search(title, 1);
+    var searchResults = hasImdb ? await search(imdbId, 1, { imdbId: imdbId }) : await search(title, 1);
     if (!searchResults || !searchResults.length) {
-      console.warn('[HDHub4u][scrape] 0 search results found for "' + title + '"');
+      console.warn('[HDHub4u][scrape] 0 search results found');
       return [];
     }
 
-    var card = searchResults[0];
-    if (mediaType === 'tv' && season && searchResults.length > 1) {
-      var sRe = new RegExp('season\\s*' + season + '|s0*' + season + '\\b', 'i');
-      for (var i = 0; i < searchResults.length; i++) {
-        var c = searchResults[i];
-        var text = (c.title || '') + ' ' + (c.id || '') + ' ' + (c.url || '');
+    var pool = hasImdb ? searchResults : searchResults.filter(function (c) { return _hdhubMatchesTitle(c, title); });
+    if (!pool.length) {
+      console.warn('[HDHub4u][scrape] No title-verified search results');
+      return [];
+    }
+
+    var card = null;
+    if (mediaType === 'tv' && season) {
+      var sRe = new RegExp('\\b(?:season|s)[-\\s]*0*' + season + '\\b', 'i');
+      var anySeasonRe = /\b(?:season|s)[-\s]*0*\d+\b/i;
+      for (var i = 0; i < pool.length; i++) {
+        var c = pool[i];
+        var text = (c.rawTitle || c.title || '') + ' ' + (c.url || '');
         if (sRe.test(text)) { card = c; break; }
       }
-    } else if (year && searchResults.length > 1) {
-      for (var i = 0; i < searchResults.length; i++) {
-        var c = searchResults[i];
-        var text = (c.title || '') + ' ' + (c.id || '') + ' ' + (c.url || '');
-        if (text.indexOf(String(year)) !== -1) { card = c; break; }
+      if (!card && Number(season) === 1) {
+        for (var i2 = 0; i2 < pool.length; i2++) {
+          var c2 = pool[i2];
+          var t2 = (c2.rawTitle || c2.title || '') + ' ' + (c2.url || '');
+          if (!anySeasonRe.test(t2)) { card = c2; break; }
+        }
+      }
+    } else {
+      var moviePool = pool.filter(function (c) {
+        var t = (c.rawTitle || c.title || '') + ' ' + (c.url || '');
+        return !/\b(?:season|s)[-\s]*0*\d+\b|all[- ]episodes/i.test(t);
+      });
+      if (!moviePool.length) moviePool = pool;
+      if (year) {
+        for (var k = 0; k < moviePool.length; k++) {
+          var tY = (moviePool[k].rawTitle || moviePool[k].title || '') + ' ' + (moviePool[k].url || '');
+          if (tY.indexOf(String(year)) !== -1) { card = moviePool[k]; break; }
+        }
+        if (!card) {
+          for (var k2 = 0; k2 < moviePool.length; k2++) {
+            var tNoY = (moviePool[k2].rawTitle || moviePool[k2].title || '') + ' ' + (moviePool[k2].url || '');
+            if (!/\b(?:19|20)\d{2}\b/.test(tNoY)) { card = moviePool[k2]; break; }
+          }
+        }
+      } else {
+        card = moviePool[0];
       }
     }
-    console.log('[HDHub4u][scrape] Selected card: "' + card.title + '" (id=' + card.id + ')');
+    if (!card) {
+      console.warn('[HDHub4u][scrape] No matching card for season/year');
+      return [];
+    }
+    console.log('[HDHub4u][scrape] Selected card: "' + (card.rawTitle || card.title) + '" (id=' + card.id + ')');
 
     var detail = await getDetail(card.id || card.url);
     var episodes = (detail && detail.episodes) || [];
     console.log('[HDHub4u][scrape] Found ' + episodes.length + ' episode(s) in details');
-    if (!episodes.length) {
-      console.warn('[HDHub4u][scrape] No episodes in details for ' + card.id);
-      return [];
-    }
+    if (!episodes.length) return [];
 
     var epItem = null;
     if (mediaType === 'movie') {
@@ -536,13 +583,9 @@ async function scrape(media) {
           break;
         }
       }
-      if (!epItem) {
-        console.log('[HDHub4u][scrape] Episode ' + episode + ' not matched exactly; defaulting to first episode');
-        epItem = episodes[0];
-      }
     }
     if (!epItem) {
-      console.warn('[HDHub4u][scrape] No valid episode target');
+      console.warn('[HDHub4u][scrape] Episode ' + episode + ' not found; failing closed');
       return [];
     }
     console.log('[HDHub4u][scrape] Target episode: number=' + epItem.number + ' url=' + epItem.url);

@@ -19,7 +19,7 @@ function getInfo() {
 }
 
 async function search(query, page) {
-  var q = String(query || '').trim().replace(/ /g, '+');
+  var q = String(query || '').trim();
   if (!q) return [];
   var url = BASE_URL + '/?s=' + encodeURIComponent(q) + '&search=Search';
   var res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, 'Referer': BASE_URL + '/' } });
@@ -86,8 +86,23 @@ async function getVideoSources(episodeIdOrUrl) {
   }];
 }
 
+function _scTokens(s) {
+  return String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+}
+function _scMatches(itemTitle, targetTitle) {
+  var need = _scTokens(targetTitle);
+  if (!need.length) return false;
+  var haveArr = _scTokens(itemTitle);
+  var have = {};
+  for (var i = 0; i < haveArr.length; i++) have[haveArr[i]] = 1;
+  for (var j = 0; j < need.length; j++) if (!have[need[j]]) return false;
+  return true;
+}
+
 async function scrape(media) {
   try {
+    var mediaType = (media && media.mediaType) ? String(media.mediaType).toLowerCase() : 'movie';
+    if (mediaType !== 'movie') return [];
     var rawTitle = (media && media.title) || '';
     var title = rawTitle
       .replace(/\s+s\d+e\d+.*$/i, '')
@@ -103,7 +118,11 @@ async function scrape(media) {
       return [];
     }
 
-    var card = searchResults[0];
+    var card = null;
+    for (var i = 0; i < searchResults.length; i++) {
+      if (_scMatches(searchResults[i].title, title)) { card = searchResults[i]; break; }
+    }
+    if (!card) return [];
     var detail = await getDetail(card.url || card.id);
     var episodes = (detail && detail.episodes) || [];
     if (!episodes.length) return [];

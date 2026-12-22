@@ -414,6 +414,19 @@ function getVideoSources(episodeUrl) {
   });
 }
 
+function _4khdTokens(s) {
+  return String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+}
+function _4khdMatchesTitle(card, title) {
+  var need = _4khdTokens(title);
+  if (!need.length) return true;
+  var haveArr = _4khdTokens((card.title || '') + ' ' + (card.url || ''));
+  var have = {};
+  for (var i = 0; i < haveArr.length; i++) have[haveArr[i]] = 1;
+  for (var j = 0; j < need.length; j++) if (!have[need[j]]) return false;
+  return true;
+}
+
 async function scrape(media) {
   try {
     var rawTitle = (media && media.title) || '';
@@ -437,21 +450,38 @@ async function scrape(media) {
       return [];
     }
 
-    var card = searchResults[0];
-    if (mediaType === 'tv' && season && searchResults.length > 1) {
-      var sRe = new RegExp('season\\s*' + season + '|s0*' + season + '\\b', 'i');
-      for (var i = 0; i < searchResults.length; i++) {
-        var c = searchResults[i];
+    var pool = searchResults.filter(function (c) { return _4khdMatchesTitle(c, title); });
+    if (!pool.length) return [];
+    var card = null;
+    if (mediaType === 'tv' && season) {
+      var sRe = new RegExp('\\b(?:season|s)[-\\s]*0*' + season + '\\b', 'i');
+      var anySRe = /\b(?:season|s)[-\s]*0*\d+\b/i;
+      for (var i = 0; i < pool.length; i++) {
+        var c = pool[i];
         var text = (c.title || '') + ' ' + (c.id || '') + ' ' + (c.url || '');
         if (sRe.test(text)) { card = c; break; }
       }
-    } else if (year && searchResults.length > 1) {
-      for (var i = 0; i < searchResults.length; i++) {
-        var c = searchResults[i];
-        var text = (c.title || '') + ' ' + (c.id || '') + ' ' + (c.url || '');
-        if (text.indexOf(String(year)) !== -1) { card = c; break; }
+      if (!card) {
+        for (var i2 = 0; i2 < pool.length; i2++) {
+          var t2 = (pool[i2].title || '') + ' ' + (pool[i2].url || '');
+          if (!anySRe.test(t2)) { card = pool[i2]; break; }
+        }
       }
+    } else if (year) {
+      for (var i = 0; i < pool.length; i++) {
+        var text = (pool[i].title || '') + ' ' + (pool[i].id || '') + ' ' + (pool[i].url || '');
+        if (text.indexOf(String(year)) !== -1) { card = pool[i]; break; }
+      }
+      if (!card) {
+        for (var i3 = 0; i3 < pool.length; i3++) {
+          var tNoY = (pool[i3].title || '') + ' ' + (pool[i3].url || '');
+          if (!/\b(?:19|20)\d{2}\b/.test(tNoY)) { card = pool[i3]; break; }
+        }
+      }
+    } else {
+      card = pool[0];
     }
+    if (!card) return [];
     console.log('[4K HDHub][scrape] Selected card: "' + card.title + '" (id=' + card.id + ')');
 
     var detail = await getDetail(card.id || card.url);
@@ -466,18 +496,16 @@ async function scrape(media) {
     if (mediaType === 'movie') {
       epItem = episodes[0];
     } else {
+      var targetId = 'S' + season + 'E' + episode;
       for (var j = 0; j < episodes.length; j++) {
         var e = episodes[j];
-        if (e.number == episode || e.num == episode || (e.id && String(e.id).endsWith(':' + episode))) {
+        if (e.id === targetId || (!/^S\d+E\d+$/i.test(String(e.id || '')) && (e.number == episode || e.num == episode))) {
           epItem = e;
           break;
         }
       }
-      if (!epItem) {
-        console.log('[4K HDHub][scrape] Episode ' + episode + ' not matched exactly; defaulting to first episode');
-        epItem = episodes[0];
-      }
     }
+    if (!epItem) return [];
     if (!epItem) {
       console.warn('[4K HDHub][scrape] No valid episode target');
       return [];

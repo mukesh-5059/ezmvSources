@@ -111,26 +111,41 @@ async function getVideoSources(episodeIdOrUrl) {
   }];
 }
 
+function _iaTokens(s) {
+  return String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+}
+function _iaMatches(itemTitle, targetTitle, year) {
+  var need = _iaTokens(targetTitle);
+  if (!need.length) return false;
+  var haveArr = _iaTokens(itemTitle);
+  var have = {};
+  for (var i = 0; i < haveArr.length; i++) have[haveArr[i]] = 1;
+  for (var j = 0; j < need.length; j++) if (!have[need[j]]) return false;
+  if (year) {
+    var ym = String(itemTitle || '').match(/\b((?:19|20)\d{2})\b/);
+    if (ym && parseInt(ym[1], 10) !== Number(year)) return false;
+  }
+  return true;
+}
+
 async function scrape(media) {
   try {
+    var mediaType = (media && media.mediaType) ? String(media.mediaType).toLowerCase() : 'movie';
+    if (mediaType !== 'movie') return [];
     var rawTitle = (media && media.title) || '';
     var title = rawTitle.replace(/\s+s\d+e\d+.*$/i, '').replace(/\s+season\s*\d+.*$/i, '').trim() || rawTitle;
     var year = (media && media.year);
-    var query = title;
-    if (year) query += ' ' + year;
+    if (!title) return [];
 
-    console.log('[InternetArchive][scrape] Searching for: ' + query);
-    var results = await search(query, 1);
-    if (!results || !results.length) {
-      if (year) results = await search(title, 1);
-    }
-    if (!results || !results.length) {
-      console.warn('[InternetArchive][scrape] 0 results found');
-      return [];
-    }
+    console.log('[InternetArchive][scrape] Searching for: ' + title);
+    var results = await search(title, 1);
+    if (!results || !results.length) return [];
 
-    for (var r = 0; r < Math.min(results.length, 5); r++) {
-      var detail = await getDetail(results[r].url);
+    var matched = results.filter(function (it) { return _iaMatches(it.title, title, year); });
+    if (!matched.length) return [];
+
+    for (var r = 0; r < Math.min(matched.length, 5); r++) {
+      var detail = await getDetail(matched[r].url);
       if (detail && detail.episodes && detail.episodes.length) {
         var sources = await getVideoSources(detail.episodes[0].url);
         if (sources && sources.length) {
@@ -140,7 +155,7 @@ async function scrape(media) {
       }
     }
 
-    console.warn('[InternetArchive][scrape] 0 video files found in top search items');
+    console.warn('[InternetArchive][scrape] 0 video files found in matched items');
     return [];
   } catch (e) {
     console.error('[InternetArchive][scrape] Error: ' + (e && e.stack || e));

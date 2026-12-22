@@ -110,13 +110,33 @@ async function getVideoSources(episodeIdOrUrl) {
   return sources;
 }
 
+function _mwTokens(s) {
+  return String(s || '').toLowerCase().match(/[a-z0-9]+/g) || [];
+}
+function _mwMatches(itemTitle, targetTitle, year) {
+  var need = _mwTokens(targetTitle);
+  if (!need.length) return false;
+  var haveArr = _mwTokens(itemTitle);
+  var have = {};
+  for (var i = 0; i < haveArr.length; i++) have[haveArr[i]] = 1;
+  for (var j = 0; j < need.length; j++) if (!have[need[j]]) return false;
+  if (year) {
+    var ym = String(itemTitle || '').match(/\b((?:19|20)\d{2})\b/);
+    if (ym && parseInt(ym[1], 10) !== Number(year)) return false;
+  }
+  return true;
+}
+
 async function scrape(media) {
   try {
+    var mediaType = (media && media.mediaType) ? String(media.mediaType).toLowerCase() : 'movie';
+    if (mediaType !== 'movie') return [];
     var rawTitle = (media && media.title) || '';
     var title = rawTitle
       .replace(/\s+s\d+e\d+.*$/i, '')
       .replace(/\s+season\s*\d+.*$/i, '')
       .trim() || rawTitle;
+    var year = media && media.year;
 
     console.log('[MoviezWap][scrape] Starting scrape for title="' + title + '"');
     if (!title) return [];
@@ -127,7 +147,11 @@ async function scrape(media) {
       return [];
     }
 
-    var card = searchResults[0];
+    var card = null;
+    for (var i = 0; i < searchResults.length; i++) {
+      if (_mwMatches(searchResults[i].title, title, year)) { card = searchResults[i]; break; }
+    }
+    if (!card) return [];
     var movieUrl = card.url || card.id;
     console.log('[MoviezWap][scrape] Top matched: "' + (card.title || '') + '"');
 
