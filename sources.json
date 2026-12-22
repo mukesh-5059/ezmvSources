@@ -83,6 +83,18 @@
       }
     },
     {
+      "id": "isaidub",
+      "name": "isaiDub (Tamil Dubbed)",
+      "script_url": "isaidub.js",
+      "interface": "ezmv",
+      "enabled": false,
+      "batch": 1,
+      "priority": 2,
+      "match": {
+        "media_types": ["movie", "tv"]
+      }
+    },
+    {
       "id": "hianime",
       "name": "HiAnime (Scraper)",
       "script_url": "hianime.js",

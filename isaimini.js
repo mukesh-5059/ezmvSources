@@ -122,9 +122,14 @@ function _scoreLinks(html, base, targetTokens, baseTokens, alphaTokens, year) {
     var yearMatch = !!(year && linkYear && linkYear === year);
     var extra = Math.max(0, Math.min(nonYearCount - overlap, baseTokens.length ? (nonYearCount - baseOverlap) : nonYearCount));
     var isExact = (isStrict && nonYearCount === overlap) || (isBaseStrict && nonYearCount === baseOverlap && (!year || !linkYear || yearMatch));
+    var linkPhrase = _tokens(lk.text.replace(/\(\s*(?:19|20)\d{2}\s*\)/g, '')).join(' ');
+    var targetPhrase = targetTokens.join(' ');
+    var basePhrase = baseTokens.join(' ');
+    var phraseMatch = !!(linkPhrase && (linkPhrase === targetPhrase || (basePhrase && linkPhrase === basePhrase && (!year || !linkYear || yearMatch))));
     cands.push({
       url: lk.url,
       title: lk.text,
+      phraseMatch: phraseMatch,
       isExact: isExact,
       isStrict: isStrict,
       isBaseStrict: isBaseStrict,
@@ -160,7 +165,7 @@ function _crawlDirectory(dirUrl, base, targetTokens, baseTokens, alphaTokens, ye
   return _get(dirUrl, base + '/').then(function (html) {
     if (!html || /Moviesda Trends/i.test(html)) return [];
     var all = _scoreLinks(html, base, targetTokens, baseTokens, alphaTokens, year);
-    for (var i = 0; i < all.length; i++) if (all[i].isExact) return all;
+    for (var i = 0; i < all.length; i++) if (all[i].phraseMatch || (all[i].isExact && targetTokens.length <= 1)) return all;
     var maxP = _maxPages(html);
     if (maxP <= 1) return all;
     var pages = [];
@@ -179,7 +184,7 @@ function _crawlDirectory(dirUrl, base, targetTokens, baseTokens, alphaTokens, ye
           var cands = _scoreLinks(bodies[b], base, targetTokens, baseTokens, alphaTokens, year);
           for (var c = 0; c < cands.length; c++) {
             all.push(cands[c]);
-            if (cands[c].isExact) foundExact = true;
+            if (cands[c].phraseMatch || (cands[c].isExact && targetTokens.length <= 1)) foundExact = true;
           }
         }
         return foundExact ? all : nextBatch();
@@ -192,6 +197,7 @@ function _crawlDirectory(dirUrl, base, targetTokens, baseTokens, alphaTokens, ye
 function _pickBest(cands) {
   if (!cands.length) return null;
   cands.sort(function (a, b) {
+    if (a.phraseMatch !== b.phraseMatch) return a.phraseMatch ? -1 : 1;
     if (a.isExact !== b.isExact) return a.isExact ? -1 : 1;
     if (a.yearMatch !== b.yearMatch) return a.yearMatch ? -1 : 1;
     if (a.isStrict !== b.isStrict) return a.isStrict ? -1 : 1;
